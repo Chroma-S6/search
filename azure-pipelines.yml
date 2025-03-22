@@ -1,0 +1,99 @@
+trigger:
+  - main
+  - dev
+  - feat/*
+
+pool: "Default"
+
+jobs:
+  - job: versioning
+    workspace:
+      clean: all
+    steps:
+      - script: |
+          echo "Cleaning up any pre-existing lock files"
+          find . -name '*merge.lock' -print -delete
+        displayName: Force cleanup lock files
+      - checkout: self
+        displayName: Clone git repo
+        clean: true
+        fetchDepth: '0'
+      - task: UseDotNet@2
+        displayName: Install .NET
+        inputs:
+          version: '9.x'
+      - task: gitversion/setup@3
+        displayName: Install GitVersion
+        retryCountOnTaskFailure: 10
+        inputs:
+          versionSpec: '5.x'
+      - task: gitversion/execute@3
+        retryCountOnTaskFailure: 10
+        displayName: Determine version
+        name: Version
+        inputs:
+          useConfigFile: true
+          configFilePath: GitVersion.yml
+  - job: analyze
+    dependsOn: versioning
+    steps:
+      - task: UseDotNet@2
+        displayName: Install .NET
+        inputs:
+          version: '9.x'
+          projectVersion: '$(Build.BuildNumber)'
+      - task: SonarCloudPrepare@3
+        inputs:
+          SonarQube: 'sonarqube'
+          organization: 'melanie-van-de-graaf'
+          scannerMode: 'dotnet'
+          projectKey: 'melanie-van-de-graaf_search'
+          projectName: 'interaction'
+          projectVersion: '$(Build.BuildNumber)'
+      - task: DotNetCoreCLI@2
+        inputs:
+          command: 'build'
+          projects: 'Search.*/*.csproj'
+      - task: SonarCloudAnalyze@3
+        inputs:
+          jdkversion: 'JAVA_HOME_17_X64'
+  - job: contracts
+    condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    dependsOn: versioning
+    steps:
+      - task: UseDotNet@2
+        displayName: Install .NET
+        inputs:
+          version: '9.x'
+      - task: DotNetCoreCLI@2
+        displayName: Package Post.Contract
+        inputs:
+          command: 'pack'
+          packagesToPack: 'Search.Contract/*.csproj'
+          includesource: true
+          versioningScheme: byBuildNumber
+      - task: PublishBuildArtifacts@1
+        displayName: Publish Post.Contract artifact
+        inputs:
+          PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+          ArtifactName: 'chroma.interaction.contracts'
+          publishLocation: 'Container'
+      - task: NuGetCommand@2
+        inputs:
+          command: 'push'
+          packagesToPush: '$(Build.ArtifactStagingDirectory)/**/*.nupkg;!$(Build.ArtifactStagingDirectory)/**/*.symbols.nupkg'
+          nuGetFeedType: 'internal'
+          publishVstsFeed: '07b541d4-dd33-4644-80e1-027a2833d24c/aa6093e9-3e56-4f70-b606-daa50da652af'
+          allowPackageConflicts: true
+  - job: test
+    dependsOn: versioning
+    steps:
+      - task: UseDotNet@2
+        displayName: Install .NET
+        inputs:
+          version: '9.x'
+      - task: DotNetCoreCLI@2
+        inputs:
+          command: 'test'
+          projects: '**/*.csproj'
+

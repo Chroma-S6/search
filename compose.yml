@@ -1,0 +1,16 @@
+services:
+  search:
+    build:
+      context: .
+      dockerfile: Search.Api/Dockerfile
+    develop:
+      watch:
+        - action: rebuild
+          path: .
+          ignore:
+            - ./.git/
+            - "**/bin"
+            - "**/obj"
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
