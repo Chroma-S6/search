@@ -96,4 +96,25 @@ jobs:
         inputs:
           command: 'test'
           projects: '**/*.csproj'
+  - job: docker
+    dependsOn:
+      - versioning
+      - test
+    variables:
+      EscapedBranchName: $[ dependencies.versioning.outputs['Version.GitVersion_EscapedBranchName'] ]
+      FullSemVer: $[ dependencies.versioning.outputs['Version.GitVersion_FullSemver'] ]
+    steps:
+      - task: DockerInstaller@0
+        inputs:
+          dockerVersion: '17.09.0-ce'
+      - task: Docker@2
+        inputs:
+          containerRegistry: 'Harbor Cluster'
+          repository: 'chroma/search'
+          command: 'buildAndPush'
+          buildContext: '.'
+          Dockerfile: 'Search.Api/Dockerfile'
+          tags: |
+            $(EscapedBranchName)
+            $(FullSemVer)
 
