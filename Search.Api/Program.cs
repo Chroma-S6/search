@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddIdentityServices(builder.Environment.IsDevelopment());
+builder.Services.AddIdentityServices(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddAutoMapper(typeof(Program), typeof(Search.Data.Extensions.IServiceCollectionExtension),
     typeof(Search.UseCases.Extensions.IServiceCollectionExtension));
 builder.Services
